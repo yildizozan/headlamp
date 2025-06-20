@@ -74,6 +74,7 @@ type HeadlampConfig struct {
 	oidcValidatorClientID     string
 	oidcClientSecret          string
 	oidcIdpIssuerURL          string
+	oidcCallbackURL           string
 	oidcValidatorIdpIssuerURL string
 	oidcUseAccessToken        bool
 	baseURL                   string
@@ -230,6 +231,12 @@ func baseURLReplace(staticDir string, baseURL string) {
 }
 
 func getOidcCallbackURL(r *http.Request, config *HeadlampConfig) string {
+	// Get the OIDC callback URL from the config
+	// If it is set, use it. Otherwise, construct the URL based on the request.
+	if config.oidcCallbackURL != "" {
+		return fmt.Sprintf("%s/oidc-callback", config.oidcCallbackURL)
+	}
+
 	urlScheme := r.URL.Scheme
 	if urlScheme == "" {
 		// check proxy headers first
@@ -373,6 +380,7 @@ func createHeadlampHandler(config *HeadlampConfig) http.Handler {
 	logger.Log(logger.LevelInfo, nil, nil, "Dynamic clusters support: "+fmt.Sprint(config.enableDynamicClusters))
 	logger.Log(logger.LevelInfo, nil, nil, "Helm support: "+fmt.Sprint(config.enableHelm))
 	logger.Log(logger.LevelInfo, nil, nil, "Proxy URLs: "+fmt.Sprint(config.proxyURLs))
+	logger.Log(logger.LevelInfo, nil, nil, "OIDC Callback URL: "+fmt.Sprint(config.oidcCallbackURL))
 
 	plugins.PopulatePluginsCache(config.staticPluginDir, config.pluginDir, config.cache)
 
@@ -617,12 +625,19 @@ func createHeadlampHandler(config *HeadlampConfig) http.Handler {
 			ClientID: validatorClientID,
 		}
 
+		var redirectURL string
+		if oidcAuthConfig.CallbackURL != "" {
+			redirectURL = oidcAuthConfig.CallbackURL
+		} else {
+			redirectURL = getOidcCallbackURL(r, config)
+		}
+
 		verifier := provider.Verifier(oidcConfig)
 		oauthConfig := &oauth2.Config{
 			ClientID:     oidcAuthConfig.ClientID,
 			ClientSecret: oidcAuthConfig.ClientSecret,
 			Endpoint:     provider.Endpoint(),
-			RedirectURL:  getOidcCallbackURL(r, config),
+			RedirectURL:  redirectURL,
 			Scopes:       append([]string{oidc.ScopeOpenID}, oidcAuthConfig.Scopes...),
 		}
 		/* we encode the cluster to base64 and set it as state so that when getting redirected

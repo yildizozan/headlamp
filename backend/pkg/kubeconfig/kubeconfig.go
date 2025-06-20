@@ -52,6 +52,7 @@ type OidcConfig struct {
 	ClientSecret string
 	IdpIssuerURL string
 	Scopes       []string
+	CallbackURL  string   `json:"callbackURL"`
 }
 
 // CustomObject represents the custom object that holds the HeadlampInfo regarding custom name.
