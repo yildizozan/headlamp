@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-import { Box, Chip } from '@mui/material';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import { styled } from '@mui/system';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/k8s/apiProxy';
 import ResourceQuota from '../../lib/k8s/resourceQuota';
 import { useNamespaces } from '../../redux/filterSlice';
-import { SimpleTableProps } from '../common';
+import { CreateResourceButton } from '../common/CreateResourceButton';
 import ResourceListView from '../common/Resource/ResourceListView';
+import { SimpleTableProps } from '../common/SimpleTable';
 
 const WrappingBox = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -92,6 +94,7 @@ export function ResourceQuotaRenderer(props: ResourceQuotaProps) {
       ]}
       headerProps={{
         noNamespaceFilter,
+        titleSideActions: [<CreateResourceButton resourceClass={ResourceQuota} />],
       }}
       errors={errors}
       data={resourceQuotas}

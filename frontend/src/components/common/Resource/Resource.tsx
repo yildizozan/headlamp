@@ -16,12 +16,13 @@
 
 import { Icon } from '@iconify/react';
 import Editor from '@monaco-editor/react';
-import { Button, InputLabel } from '@mui/material';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Grid, { GridProps, GridSize } from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import Input, { InputProps } from '@mui/material/Input';
+import InputLabel from '@mui/material/InputLabel';
 import Paper from '@mui/material/Paper';
 import { BaseTextFieldProps } from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -45,7 +46,7 @@ import { createRouteURL, RouteURLProps } from '../../../lib/router';
 import { getThemeName } from '../../../lib/themes';
 import { localeDate, useId } from '../../../lib/util';
 import { HeadlampEventType, useEventCallback } from '../../../redux/headlampEventSlice';
-import { useTypedSelector } from '../../../redux/reducers/reducers';
+import { useTypedSelector } from '../../../redux/hooks';
 import { useHasPreviousRoute } from '../../App/RouteSwitcher';
 import { SectionBox } from '../../common/SectionBox';
 import SimpleTable, { NameValueTable } from '../../common/SimpleTable';
@@ -676,11 +677,20 @@ export function LivenessProbes(props: { liveness: KubeContainer['livenessProbe']
   );
 }
 
-export interface ContainerInfoProps {
+/** @deprecated Please use `ContainerInfoKubeObjectProps` for better type safety */
+export interface ContainerInfoLegacyProps {
   container: KubeContainer;
   resource: KubeObjectInterface | null;
   status?: Omit<KubePod['status']['KubeContainerStatus'], 'name'>;
 }
+
+export interface ContainerInfoKubeObjectProps {
+  container: KubeContainer;
+  resource: KubeObject | null;
+  status?: Omit<KubePod['status']['KubeContainerStatus'], 'name'>;
+}
+
+export type ContainerInfoProps = ContainerInfoKubeObjectProps | ContainerInfoLegacyProps;
 
 export function ContainerInfo(props: ContainerInfoProps) {
   const { container, status, resource } = props;

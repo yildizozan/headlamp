@@ -15,6 +15,7 @@
  */
 
 import { Icon } from '@iconify/react';
+import { Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
@@ -27,7 +28,8 @@ import {
   loadClusterSettings,
   storeClusterSettings,
 } from '../../../helpers/clusterSettings';
-import { NameValueTable, SectionBox } from '../../common';
+import { NameValueTable } from '../../common/NameValueTable';
+import SectionBox from '../../common/SectionBox';
 import { isValidNamespaceFormat } from './util';
 
 /**
@@ -48,6 +50,8 @@ export default function NodeShellSettings(props: SettingsProps) {
   const [userNamespace, setUserNamespace] = useState('');
   const [userImage, setUserImage] = useState('');
   const [userIsEnabled, setUserIsEnabled] = useState<boolean | null>(null);
+
+  const nodeShellLabelID = 'node-shell-enabled-label';
 
   useEffect(() => {
     setClusterSettings(!!cluster ? loadClusterSettings(cluster || '') : null);
@@ -177,9 +181,10 @@ export default function NodeShellSettings(props: SettingsProps) {
       <NameValueTable
         rows={[
           {
-            name: 'Enable Node Shell',
+            name: <Typography id={nodeShellLabelID}>Enable Node Shell</Typography>,
             value: (
               <Switch
+                inputProps={{ 'aria-labelledby': nodeShellLabelID }}
                 checked={userIsEnabled ?? true}
                 onChange={e => {
                   const newEnabled = e.target.checked;

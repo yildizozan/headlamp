@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { Icon } from '@iconify/react';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import InputLabel from '@mui/material/InputLabel';
@@ -30,7 +31,8 @@ import { KubeContainerStatus } from '../../lib/k8s/cluster';
 import Pod from '../../lib/k8s/pod';
 import { DefaultHeaderAction } from '../../redux/actionButtonsSlice';
 import { EventStatus, HeadlampEventType, useEventCallback } from '../../redux/headlampEventSlice';
-import { ActionButton, LightTooltip, SectionBox, SimpleTable } from '../common';
+import { Activity } from '../activity/Activity';
+import ActionButton from '../common/ActionButton';
 import Link from '../common/Link';
 import { LogViewer, LogViewerProps } from '../common/LogViewer';
 import {
@@ -40,13 +42,17 @@ import {
   VolumeSection,
 } from '../common/Resource';
 import AuthVisible from '../common/Resource/AuthVisible';
+import SectionBox from '../common/SectionBox';
+import SimpleTable from '../common/SimpleTable';
 import Terminal from '../common/Terminal';
+import LightTooltip from '../common/Tooltip/TooltipLight';
+import { useLocalStorageState } from '../globalSearch/useLocalStorageState';
+import { colorizePrettifiedLog } from './jsonHandling';
 import { makePodStatusLabel } from './List';
-
 const PaddedFormControlLabel = styled(FormControlLabel)(({ theme }) => ({
   margin: 0,
   paddingTop: theme.spacing(2),
-  paddingRight: theme.spacing(2),
+  paddingRight: theme.spacing(1),
 }));
 
 interface PodLogViewerProps extends Omit<LogViewerProps, 'logs'> {
@@ -57,8 +63,14 @@ export function PodLogViewer(props: PodLogViewerProps) {
   const { item, onClose, open, ...other } = props;
   const [container, setContainer] = React.useState(getDefaultContainer());
   const [showPrevious, setShowPrevious] = React.useState<boolean>(false);
-  const [showTimestamps, setShowTimestamps] = React.useState<boolean>(true);
+  const [showTimestamps, setShowTimestamps] = useLocalStorageState<boolean>(
+    'headlamp.logs.showTimestamps',
+    true
+  );
   const [follow, setFollow] = React.useState<boolean>(true);
+  const [prettifyLogs, setPrettifyLogs] = React.useState<boolean>(false);
+  const [formatJsonValues, setFormatJsonValues] = React.useState<boolean>(false);
+  const [hasJsonLogs, setHasJsonLogs] = React.useState<boolean>(false);
   const [lines, setLines] = React.useState<number>(100);
   const [logs, setLogs] = React.useState<{ logs: string[]; lastLineShown: number }>({
     logs: [],
@@ -74,14 +86,30 @@ export function PodLogViewer(props: PodLogViewerProps) {
   }
 
   const options = { leading: true, trailing: true, maxWait: 1000 };
-  function setLogsDebounced(logLines: string[]) {
+
+  function setLogsDebounced({
+    logs: logLines,
+    hasJsonLogs,
+  }: {
+    logs: string[];
+    hasJsonLogs: boolean;
+  }) {
+    setHasJsonLogs(hasJsonLogs);
+
+    const displayLogs = logLines.map(logEntry => {
+      if (prettifyLogs && hasJsonLogs) {
+        return colorizePrettifiedLog(logEntry);
+      }
+      return logEntry;
+    });
+
     setLogs(current => {
       if (current.lastLineShown >= logLines.length) {
         xtermRef.current?.clear();
-        xtermRef.current?.write(logLines.join('').replaceAll('\n', '\r\n'));
+        xtermRef.current?.write(displayLogs.join('').replaceAll('\n', '\r\n'));
       } else {
         xtermRef.current?.write(
-          logLines
+          displayLogs
             .slice(current.lastLineShown + 1)
             .join('')
             .replaceAll('\n', '\r\n')
@@ -93,6 +121,7 @@ export function PodLogViewer(props: PodLogViewerProps) {
         lastLineShown: logLines.length - 1,
       };
     });
+
     // If we stopped following the logs and we have logs already,
     // then we don't need to fetch them again.
     if (!follow && logs.logs.length > 0) {
@@ -104,6 +133,7 @@ export function PodLogViewer(props: PodLogViewerProps) {
       return;
     }
   }
+
   const debouncedSetState = _.debounce(setLogsDebounced, 500, options);
 
   React.useEffect(
@@ -113,12 +143,15 @@ export function PodLogViewer(props: PodLogViewerProps) {
       if (props.open) {
         xtermRef.current?.clear();
         setLogs({ logs: [], lastLineShown: -1 });
+        setHasJsonLogs(false);
 
         callback = item.getLogs(container, debouncedSetState, {
           tailLines: lines,
           showPrevious,
           showTimestamps,
           follow,
+          prettifyLogs,
+          formatJsonValues,
           /**
            * When the connection is lost, show the reconnect button.
            * This will stop the current log stream.
@@ -136,11 +169,12 @@ export function PodLogViewer(props: PodLogViewerProps) {
       };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [container, lines, open, showPrevious, showTimestamps, follow]
+    [container, lines, open, showPrevious, showTimestamps, follow, prettifyLogs, formatJsonValues]
   );
 
   function handleContainerChange(event: any) {
     setContainer(event.target.value);
+    setHasJsonLogs(false);
   }
 
   function handleLinesChange(event: any) {
@@ -163,11 +197,19 @@ export function PodLogViewer(props: PodLogViewerProps) {
   }
 
   function handleTimestampsChange() {
-    setShowTimestamps(timestamps => !timestamps);
+    setShowTimestamps(prev => !prev);
   }
 
   function handleFollowChange() {
     setFollow(follow => !follow);
+  }
+
+  function handlePrettifyChange() {
+    setPrettifyLogs(prettify => !prettify);
+  }
+
+  function handleFormatJsonValuesChange() {
+    setFormatJsonValues(format => !format);
   }
 
   /**
@@ -186,6 +228,8 @@ export function PodLogViewer(props: PodLogViewerProps) {
       showPrevious,
       showTimestamps,
       follow,
+      prettifyLogs,
+      formatJsonValues,
       /**
        * When the connection is lost, show the reconnect button.
        * This will stop the current log stream.
@@ -283,7 +327,7 @@ export function PodLogViewer(props: PodLogViewerProps) {
           }
         >
           <PaddedFormControlLabel
-            label={t('translation|Show previous')}
+            label={t('translation|Previous')}
             disabled={!hasContainerRestarted()}
             control={
               <Switch
@@ -292,6 +336,7 @@ export function PodLogViewer(props: PodLogViewerProps) {
                 name="checkPrevious"
                 color="primary"
                 size="small"
+                sx={{ transform: 'scale(0.8)' }}
               />
             }
           />
@@ -305,6 +350,7 @@ export function PodLogViewer(props: PodLogViewerProps) {
               name="checkTimestamps"
               color="primary"
               size="small"
+              sx={{ transform: 'scale(0.8)' }}
             />
           }
         />,
@@ -317,10 +363,45 @@ export function PodLogViewer(props: PodLogViewerProps) {
               name="follow"
               color="primary"
               size="small"
+              sx={{ transform: 'scale(0.8)' }}
             />
           }
         />,
-      ]}
+        hasJsonLogs && (
+          <PaddedFormControlLabel
+            label={t('translation|Prettify')}
+            control={
+              <Switch
+                checked={prettifyLogs}
+                onChange={handlePrettifyChange}
+                name="prettifyLogs"
+                color="primary"
+                size="small"
+                sx={{ transform: 'scale(0.8)' }}
+              />
+            }
+          />
+        ),
+        hasJsonLogs && (
+          <LightTooltip
+            title={t('translation|Show JSON values in plain text by removing escape characters.')}
+          >
+            <PaddedFormControlLabel
+              label={t('translation|Format')}
+              control={
+                <Switch
+                  checked={formatJsonValues}
+                  onChange={handleFormatJsonValuesChange}
+                  name="formatJsonValues"
+                  color="primary"
+                  size="small"
+                  sx={{ transform: 'scale(0.8)' }}
+                />
+              }
+            />
+          </LightTooltip>
+        ),
+      ].filter(Boolean)}
       {...other}
     />
   );
@@ -401,14 +482,101 @@ export interface PodDetailsProps {
 }
 
 export default function PodDetails(props: PodDetailsProps) {
-  const { showLogsDefault } = props;
   const params = useParams<{ namespace: string; name: string }>();
   const { name = params.name, namespace = params.namespace, cluster } = props;
-  const [showLogs, setShowLogs] = React.useState(!!showLogsDefault);
-  const [showTerminal, setShowTerminal] = React.useState(false);
   const { t } = useTranslation('glossary');
-  const [isAttached, setIsAttached] = React.useState(false);
   const dispatchHeadlampEvent = useEventCallback();
+
+  function prepareExtraInfo(item: Pod | null) {
+    let extraInfo: {
+      name: string;
+      value: React.ReactNode;
+      hideLabel?: boolean;
+    }[] = [];
+    if (item) {
+      extraInfo = [
+        {
+          name: t('State'),
+          value: makePodStatusLabel(item, false),
+        },
+        {
+          name: t('Node'),
+          value: item.spec.nodeName ? (
+            <Link
+              routeName="node"
+              params={{ name: item.spec.nodeName }}
+              activeCluster={item.cluster}
+            >
+              {item.spec.nodeName}
+            </Link>
+          ) : (
+            ''
+          ),
+        },
+        {
+          name: t('Service Account'),
+          value:
+            !!item.spec.serviceAccountName || !!item.spec.serviceAccount ? (
+              <Link
+                routeName="serviceAccount"
+                params={{
+                  namespace: item.metadata.namespace,
+                  name: item.spec.serviceAccountName || item.spec.serviceAccount,
+                }}
+                activeCluster={item.cluster}
+              >
+                {item.spec.serviceAccountName || item.spec.serviceAccount}
+              </Link>
+            ) : (
+              ''
+            ),
+        },
+        // Show Host IP only if Host IPs doesn't exist or is empty
+        ...(item.status.hostIPs && item.status.hostIPs.length > 0
+          ? []
+          : [
+              {
+                name: t('Host IP'),
+                value: item.status.hostIP ?? '',
+              },
+            ]),
+        // Always include Host IPs, but hide if empty
+        {
+          name: t('Host IPs'),
+          value: item.status.hostIPs
+            ? item.status.hostIPs.map((ipObj: { ip: string }) => ipObj.ip).join(', ')
+            : '',
+          hideLabel: !item.status.hostIPs || item.status.hostIPs.length === 0,
+        },
+        // Show Pod IP only if Pod IPs doesn't exist or is empty
+        ...(item.status.podIPs && item.status.podIPs.length > 0
+          ? []
+          : [
+              {
+                name: t('Pod IP'),
+                value: item.status.podIP ?? '',
+              },
+            ]),
+        // Always include Pod IPs, but hide if empty
+        {
+          name: t('Pod IPs'),
+          value: item.status.podIPs
+            ? item.status.podIPs.map((ipObj: { ip: string }) => ipObj.ip).join(', ')
+            : '',
+          hideLabel: !item.status.podIPs || item.status.podIPs.length === 0,
+        },
+        {
+          name: t('QoS Class'),
+          value: item.status.qosClass,
+        },
+        {
+          name: t('Priority'),
+          value: item.spec.priority,
+        },
+      ];
+    }
+    return extraInfo;
+  }
 
   return (
     <DetailsGrid
@@ -425,10 +593,18 @@ export default function PodDetails(props: PodDetailsProps) {
               <AuthVisible item={item} authVerb="get" subresource="log">
                 <ActionButton
                   description={t('Show Logs')}
-                  aria-label={t('logs')}
                   icon="mdi:file-document-box-outline"
                   onClick={() => {
-                    setShowLogs(true);
+                    Activity.launch({
+                      id: 'logs-' + item.metadata.uid,
+                      title: t('Logs') + ': ' + item.metadata.name,
+                      cluster: item.cluster,
+                      icon: (
+                        <Icon icon="mdi:file-document-box-outline" width="100%" height="100%" />
+                      ),
+                      location: 'full',
+                      content: <PodLogViewer noDialog open item={item} onClose={() => {}} />,
+                    });
                     dispatchHeadlampEvent({
                       type: HeadlampEventType.LOGS,
                       data: {
@@ -443,13 +619,21 @@ export default function PodDetails(props: PodDetailsProps) {
           {
             id: DefaultHeaderAction.POD_TERMINAL,
             action: (
-              <AuthVisible item={item} authVerb="get" subresource="exec">
+              <AuthVisible item={item} authVerb="create" subresource="exec">
                 <ActionButton
                   description={t('Terminal / Exec')}
-                  aria-label={t('terminal')}
                   icon="mdi:console"
                   onClick={() => {
-                    setShowTerminal(true);
+                    Activity.launch({
+                      id: 'terminal-' + item.metadata.uid,
+                      title: item.metadata.name,
+                      cluster: item.cluster,
+                      icon: <Icon icon="mdi:console" width="100%" height="100%" />,
+                      location: 'full',
+                      content: (
+                        <Terminal noDialog open item={item} onClose={() => {}} isAttach={false} />
+                      ),
+                    });
                     dispatchHeadlampEvent({
                       type: HeadlampEventType.TERMINAL,
                       data: {
@@ -468,16 +652,22 @@ export default function PodDetails(props: PodDetailsProps) {
               <AuthVisible item={item} authVerb="get" subresource="attach">
                 <ActionButton
                   description={t('Attach')}
-                  aria-label={t('attach')}
                   icon="mdi:connection"
                   onClick={() => {
-                    setIsAttached(true);
                     dispatchHeadlampEvent({
                       type: HeadlampEventType.POD_ATTACH,
                       data: {
                         resource: item,
                         status: EventStatus.OPENED,
                       },
+                    });
+                    Activity.launch({
+                      id: 'attach-' + item.metadata.uid,
+                      title: item.metadata.name,
+                      cluster: item.cluster,
+                      icon: <Icon icon="mdi:console" width="100%" height="100%" />,
+                      location: 'full',
+                      content: <Terminal noDialog open item={item} onClose={() => {}} isAttach />,
                     });
                   }}
                 />
@@ -486,62 +676,7 @@ export default function PodDetails(props: PodDetailsProps) {
           },
         ]
       }
-      extraInfo={item =>
-        item && [
-          {
-            name: t('State'),
-            value: makePodStatusLabel(item, false),
-          },
-          {
-            name: t('Node'),
-            value: item.spec.nodeName ? (
-              <Link
-                routeName="node"
-                params={{ name: item.spec.nodeName }}
-                activeCluster={item.cluster}
-              >
-                {item.spec.nodeName}
-              </Link>
-            ) : (
-              ''
-            ),
-          },
-          {
-            name: t('Service Account'),
-            value:
-              !!item.spec.serviceAccountName || !!item.spec.serviceAccount ? (
-                <Link
-                  routeName="serviceAccount"
-                  params={{
-                    namespace: item.metadata.namespace,
-                    name: item.spec.serviceAccountName || item.spec.serviceAccount,
-                  }}
-                  activeCluster={item.cluster}
-                >
-                  {item.spec.serviceAccountName || item.spec.serviceAccount}
-                </Link>
-              ) : (
-                ''
-              ),
-          },
-          {
-            name: t('Host IP'),
-            value: item.status.hostIP ?? '',
-          },
-          {
-            name: t('Pod IP'),
-            value: item.status.podIP ?? '',
-          },
-          {
-            name: t('QoS Class'),
-            value: item.status.qosClass,
-          },
-          {
-            name: t('Priority'),
-            value: item.spec.priority,
-          },
-        ]
-      }
+      extraInfo={item => prepareExtraInfo(item)}
       extraSections={item =>
         item && [
           {
@@ -554,53 +689,11 @@ export default function PodDetails(props: PodDetailsProps) {
           },
           {
             id: 'headlamp.pod-containers',
-            section: <ContainersSection resource={item?.jsonData} />,
+            section: <ContainersSection resource={item} />,
           },
           {
             id: 'headlamp.pod-volumes',
             section: <VolumeSection resource={item?.jsonData} />,
-          },
-          {
-            id: 'headlamp.pod-logs',
-            section: (
-              <PodLogViewer
-                key="logs"
-                open={showLogs}
-                item={item}
-                onClose={() => {
-                  dispatchHeadlampEvent({
-                    type: HeadlampEventType.LOGS,
-                    data: {
-                      resource: item,
-                      status: EventStatus.CLOSED,
-                    },
-                  });
-                  setShowLogs(false);
-                }}
-              />
-            ),
-          },
-          {
-            id: 'headlamp.pod-terminal',
-            section: (
-              <Terminal
-                key="terminal"
-                open={showTerminal || isAttached}
-                item={item}
-                onClose={() => {
-                  setShowTerminal(false);
-                  dispatchHeadlampEvent({
-                    type: HeadlampEventType.TERMINAL,
-                    data: {
-                      resource: item,
-                      status: EventStatus.CLOSED,
-                    },
-                  });
-                  setIsAttached(false);
-                }}
-                isAttach={isAttached}
-              />
-            ),
           },
         ]
       }

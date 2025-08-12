@@ -15,14 +15,24 @@
  */
 
 import { Icon } from '@iconify/react';
-import { Box, IconButton, Menu, MenuItem, Tooltip, Typography, useTheme } from '@mui/material';
+import Box from '@mui/material/Box';
+import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import { useTheme } from '@mui/material/styles';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 import { useHistory } from 'react-router-dom';
-import { useTypedSelector } from '../../../../redux/reducers/reducers';
-import { DateLabel, Link, SectionBox, SectionFilterHeader, Table } from '../../../common';
+import { useTypedSelector } from '../../../../redux/hooks';
 import Empty from '../../../common/EmptyContent';
+import { DateLabel } from '../../../common/Label';
+import Link from '../../../common/Link';
+import SectionBox from '../../../common/SectionBox';
+import SectionFilterHeader from '../../../common/SectionFilterHeader';
+import Table from '../../../common/Table';
 import {
   Notification,
   NotificationIface,
@@ -90,8 +100,8 @@ export default function NotificationList() {
 
     return (
       <>
-        <IconButton size="medium">
-          <Icon icon="mdi:dots-vertical" onClick={handleClick} />
+        <IconButton aria-label={t('translation|Menu')} size="medium" onClick={handleClick}>
+          <Icon icon="mdi:dots-vertical" />
         </IconButton>
         <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleClose}>
           <MenuItem onClick={markAllAsRead} disabled={!hasUnseenNotifications}>

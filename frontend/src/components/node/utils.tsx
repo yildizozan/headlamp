@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-import { Box, Chip, Tooltip } from '@mui/material';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Tooltip from '@mui/material/Tooltip';
 import { styled } from '@mui/system';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,8 +26,10 @@ const WrappingBox = styled(Box)(({ theme }) => ({
   display: 'flex',
   justifyContent: 'left',
   flexWrap: 'wrap',
+  overflow: 'hidden',
   '& > *': {
-    margin: theme.spacing(0.5),
+    marginRight: theme.spacing(0.5),
+    marginBottom: theme.spacing(0.5),
   },
 }));
 

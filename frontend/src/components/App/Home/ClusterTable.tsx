@@ -15,8 +15,9 @@
  */
 
 import { Icon } from '@iconify/react';
-import { Button, useTheme } from '@mui/material';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useHistory } from 'react-router-dom';
@@ -25,7 +26,8 @@ import { useClustersConf, useClustersVersion } from '../../../lib/k8s';
 import { ApiError } from '../../../lib/k8s/apiProxy';
 import { Cluster } from '../../../lib/k8s/cluster';
 import { getClusterPrefixedPath } from '../../../lib/util';
-import { Link, Table } from '../../common';
+import Link from '../../common/Link';
+import Table from '../../common/Table';
 import ClusterContextMenu from './ClusterContextMenu';
 import { MULTI_HOME_ENABLED } from './config';
 import { getCustomClusterNames } from './customClusterNames';
@@ -109,12 +111,12 @@ export default function ClusterTable({
    * @returns A description of where the cluster is picked up from: dynamic, in-cluster, or from a kubeconfig file.
    */
   function getOrigin(cluster: Cluster): string {
-    if (cluster.meta_data?.source === 'kubeconfig') {
-      const kubeconfigPath = process.env.KUBECONFIG ?? '~/.kube/config';
-      return `Kubeconfig: ${kubeconfigPath}`;
-    } else if (cluster.meta_data?.source === 'dynamic_cluster') {
+    if (cluster?.meta_data?.source === 'kubeconfig') {
+      const sourcePath = cluster?.meta_data?.origin?.kubeconfig;
+      return sourcePath ? `Kubeconfig: ${sourcePath}` : 'Kubeconfig';
+    } else if (cluster?.meta_data?.source === 'dynamic_cluster') {
       return t('translation|Plugin');
-    } else if (cluster.meta_data?.source === 'in_cluster') {
+    } else if (cluster?.meta_data?.source === 'in_cluster') {
       return t('translation|In-cluster');
     }
     return 'Unknown';
@@ -144,21 +146,22 @@ export default function ClusterTable({
         {
           header: t('Status'),
           accessorFn: cluster =>
-            errors[cluster.name] === null ? 'Active' : errors[cluster.name]?.message,
+            errors[cluster?.name] === null ? 'Active' : errors[cluster?.name]?.message,
           Cell: ({ row: { original } }) => <ClusterStatus error={errors[original.name]} />,
         },
-        { header: t('Warnings'), accessorFn: cluster => warningLabels[cluster.name] },
+        { header: t('Warnings'), accessorFn: cluster => warningLabels[cluster?.name] },
         {
           header: t('glossary|Kubernetes Version'),
           accessorFn: ({ name }) => versions[name]?.gitVersion || '⋯',
         },
         {
+          id: 'actions',
           header: '',
           muiTableBodyCellProps: {
             align: 'right',
           },
           accessorFn: cluster =>
-            errors[cluster.name] === null ? 'Active' : errors[cluster.name]?.message,
+            errors[cluster?.name] === null ? 'Active' : errors[cluster?.name]?.message,
           Cell: ({ row: { original: cluster } }) => {
             return <ClusterContextMenu cluster={cluster} />;
           },

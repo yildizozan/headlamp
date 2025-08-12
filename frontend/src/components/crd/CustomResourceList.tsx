@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { Box } from '@mui/material';
 import { JSONPath } from 'jsonpath-plus';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,10 +21,7 @@ import { useParams } from 'react-router-dom';
 import CRD, { KubeCRD } from '../../lib/k8s/crd';
 import { KubeObject } from '../../lib/k8s/KubeObject';
 import { localeDate } from '../../lib/util';
-import { CreateResourceButton, Link, Loader, PageGrid, SectionHeader } from '../common';
-import BackLink from '../common/BackLink';
-import Empty from '../common/EmptyContent';
-import ResourceListView from '../common/Resource/ResourceListView';
+import { EmptyContent as Empty, Link, Loader, ResourceListView } from '../common';
 import { ResourceTableColumn, ResourceTableProps } from '../common/Resource/ResourceTable';
 
 export default function CustomResourceList() {
@@ -51,7 +47,7 @@ export default function CustomResourceList() {
     );
   }
 
-  return <CustomResourceListRenderer crd={crd!} />;
+  return <CustomResourceListTable crd={crd!} />;
 }
 
 function CustomResourceLink(props: {
@@ -78,37 +74,6 @@ function CustomResourceLink(props: {
   );
 }
 
-export interface CustomResourceListProps {
-  crd: CRD;
-}
-
-function CustomResourceListRenderer(props: CustomResourceListProps) {
-  const { crd } = props;
-  const { t } = useTranslation('glossary');
-
-  const CRClass = crd.makeCRClass();
-
-  return (
-    <PageGrid>
-      <BackLink />
-      <SectionHeader
-        title={crd.spec.names.kind}
-        titleSideActions={[
-          <CreateResourceButton resourceClass={CRClass} resourceName={crd.spec.names.kind} />,
-        ]}
-        actions={[
-          <Box mr={2}>
-            <Link routeName="crd" params={{ name: crd.metadata.name }} activeCluster={crd.cluster}>
-              {t('glossary|CRD: {{ crdName }}', { crdName: crd.metadata.name })}
-            </Link>
-          </Box>,
-        ]}
-      />
-      <CustomResourceListTable crd={crd} />
-    </PageGrid>
-  );
-}
-
 function getValueWithJSONPath(item: { jsonData: object }, jsonPath: string): string {
   let value: string | undefined;
   try {
@@ -130,7 +95,7 @@ export interface CustomResourceTableProps {
 
 export function CustomResourceListTable(props: CustomResourceTableProps) {
   const { t } = useTranslation(['glossary', 'translation']);
-  const { crd, title = '' } = props;
+  const { crd, title = crd.spec.names.kind } = props;
 
   const apiGroup = React.useMemo(() => {
     return crd.getMainAPIGroup();
@@ -196,9 +161,14 @@ export function CustomResourceListTable(props: CustomResourceTableProps) {
   return (
     <ResourceListView
       title={title}
+      backLink
       headerProps={{
-        noNamespaceFilter: !crd.isNamespaced,
-        titleSideActions: [],
+        noNamespaceFilter: !crd.isNamespacedScope,
+        subtitle: (
+          <Link routeName="crd" params={{ name: crd.metadata.name }} activeCluster={crd.cluster}>
+            {t('glossary|CRD: {{ crdName }}', { crdName: crd.metadata.name })}
+          </Link>
+        ),
       }}
       resourceClass={CRClass}
       columns={cols}

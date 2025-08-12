@@ -2,7 +2,7 @@
   <div>
     <nav
       aria-label="Navigation"
-      class="MuiBox-root css-0"
+      class="MuiBox-root css-qnyptn"
     >
       <div
         class="MuiDrawer-root MuiDrawer-docked css-ptnx-MuiDrawer-docked"
@@ -208,7 +208,7 @@
                       class="MuiBox-root css-s2uf1z"
                     >
                       <button
-                        aria-label="Collapse Sidebar"
+                        aria-label="Shrink sidebar"
                         class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall css-lr7sro-MuiButtonBase-root-MuiIconButton-root"
                         data-mui-internal-clone-element="true"
                         tabindex="0"

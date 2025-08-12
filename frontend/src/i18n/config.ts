@@ -32,6 +32,8 @@ export const supportedLanguages: { [langCode: string]: string } = {
   zh: '简体中文',
   ko: '한국어',
   ja: '日本語',
+  hi: 'हिन्दी',
+  ta: 'தமிழ்',
 };
 
 i18next

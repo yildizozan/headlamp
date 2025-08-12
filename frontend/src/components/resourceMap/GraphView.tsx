@@ -17,7 +17,11 @@
 import '@xyflow/react/dist/base.css';
 import './GraphView.css';
 import { Icon } from '@iconify/react';
-import { Box, Chip, styled, Theme, ThemeProvider } from '@mui/material';
+import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import { Theme } from '@mui/material/styles';
+import { styled } from '@mui/material/styles';
+import ThemeProvider from '@mui/system/ThemeProvider';
 import { Edge, Node, Panel, ReactFlowProvider } from '@xyflow/react';
 import {
   createContext,
@@ -36,9 +40,8 @@ import { useDispatch } from 'react-redux';
 import Namespace from '../../lib/k8s/namespace';
 import K8sNode from '../../lib/k8s/node';
 import { setNamespaceFilter } from '../../redux/filterSlice';
-import { useTypedSelector } from '../../redux/reducers/reducers';
-import { NamespacesAutocomplete } from '../common';
-import { GraphNodeDetails } from './details/GraphNodeDetails';
+import { useTypedSelector } from '../../redux/hooks';
+import { NamespacesAutocomplete } from '../common/NamespacesAutocomplete';
 import { filterGraph, GraphFilter } from './graph/graphFiltering';
 import {
   collapseGraph,
@@ -49,12 +52,12 @@ import {
 } from './graph/graphGrouping';
 import { applyGraphLayout } from './graph/graphLayout';
 import { GraphLookup, makeGraphLookup } from './graph/graphLookup';
-import { forEachNode, GraphEdge, GraphNode, GraphSource } from './graph/graphModel';
+import { forEachNode, GraphEdge, GraphNode, GraphSource, Relation } from './graph/graphModel';
 import { GraphControlButton } from './GraphControls';
 import { GraphRenderer } from './GraphRenderer';
 import { SelectionBreadcrumbs } from './SelectionBreadcrumbs';
-import { kubeObjectRelations } from './sources/definitions/relations';
-import { allSources } from './sources/definitions/sources';
+import { useGetAllRelations } from './sources/definitions/relations';
+import { useGetAllSources } from './sources/definitions/sources';
 import { GraphSourceManager, useSources } from './sources/GraphSources';
 import { GraphSourcesView } from './sources/GraphSourcesView';
 import { useGraphViewport } from './useGraphViewport';
@@ -91,6 +94,12 @@ interface GraphViewContentProps {
    * See {@link GraphSource} for more information
    */
   defaultSources?: GraphSource[];
+  /**
+   * List of Graph Relations to display
+   *
+   * See {@link GraphSource} for more information
+   */
+  defaultRelations?: Relation[];
 
   /** Default filters to apply */
   defaultFilters?: GraphFilter[];
@@ -115,7 +124,7 @@ const ChipGroup = styled(Box)({
 function GraphViewContent({
   height,
   defaultNodeSelection,
-  defaultSources = allSources,
+  defaultSources = useGetAllSources(),
   defaultFilters = defaultFiltersValue,
 }: GraphViewContentProps) {
   const { t } = useTranslation();
@@ -198,7 +207,10 @@ function GraphViewContent({
   const viewport = useGraphViewport();
 
   useEffect(() => {
+    let isCurrent = true;
     applyGraphLayout(visibleGraph, viewport.aspectRatio).then(layout => {
+      if (!isCurrent) return;
+
       setLayoutedGraph(layout);
 
       // Only fit bounds when user hasn't moved viewport manually
@@ -206,6 +218,10 @@ function GraphViewContent({
         viewport.updateViewport({ nodes: layout.nodes });
       }
     });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [visibleGraph, viewport]);
 
   // Reset after view change
@@ -249,10 +265,6 @@ function GraphViewContent({
       lookup: makeGraphLookup(nodes, edges),
     };
   }, [visibleGraph]);
-
-  const maybeSelectedNode = selectedNodeId
-    ? fullGraphContext.lookup.getNode(selectedNodeId)
-    : undefined;
 
   return (
     <GraphViewContext.Provider value={contextValue}>
@@ -368,14 +380,6 @@ function GraphViewContent({
               </div>
             </Box>
           </CustomThemeProvider>
-          {maybeSelectedNode && (
-            <GraphNodeDetails
-              node={maybeSelectedNode}
-              close={() => {
-                setSelectedNodeId(selectedGroup?.id ?? defaultNodeSelection);
-              }}
-            />
-          )}
         </Box>
       </FullGraphContext.Provider>
     </GraphViewContext.Provider>
@@ -446,7 +450,8 @@ function CustomThemeProvider({ children }: { children: ReactNode }) {
  * @returns
  */
 export function GraphView(props: GraphViewContentProps) {
-  const propsSources = props.defaultSources ?? allSources;
+  const propsSources = props.defaultSources ?? useGetAllSources();
+  const propsRelations = props.defaultRelations ?? useGetAllRelations();
 
   // Load plugin defined sources
   const pluginGraphSources = useTypedSelector(state => state.graphView.graphSources);
@@ -459,7 +464,7 @@ export function GraphView(props: GraphViewContentProps) {
   return (
     <StrictMode>
       <ReactFlowProvider>
-        <GraphSourceManager sources={sources} relations={kubeObjectRelations}>
+        <GraphSourceManager sources={sources} relations={propsRelations}>
           <GraphViewContent {...props} defaultSources={sources} />
         </GraphSourceManager>
       </ReactFlowProvider>

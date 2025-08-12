@@ -55,10 +55,13 @@ headlamp-plugin --help
   headlamp-plugin.js install [URL]          Install plugin(s) from a configuration
                                             file or a plugin Artifact Hub URL.
                                             Options:
-                                            -c, --config: Path to config file
-                                            --folderName: Install folder name
-                                            --headlampVersion: Target version
-                                            -q, --quiet: Suppress logs
+                                                  --version          Show version number
+                                              -c, --config           Path to plugin configuration file
+                                                  --folderName       Name of the folder to install the plugin 
+                                                  --headlampVersion  Version of headlamp to install the plugin 
+                                              -q, --quiet            Do not print logs
+                                              -w, --watch            Watch config file for changes and automatically
+                                                                    reinstall plugins
   headlamp-plugin.js update [pluginName]    Update the plugin to the latest version.
   headlamp-plugin.js uninstall [pluginName] Uninstall the plugin.
 ```
@@ -169,3 +172,16 @@ npm publish kinvolk-headlamp-plugin-0.6.0-alpha.0.tgz --tag alpha
 ```
 
 If you don't specify a tag, npm publish uses the "latest" tag.
+
+## Relationship with @headlamp-k8s/pluginctl
+
+`headlamp-plugin` is built on top of `pluginctl` and provides a superset of its functionality. While `pluginctl` focuses solely on plugin management operations, `headlamp-plugin` adds comprehensive development tooling:
+
+- Plugin creation and scaffolding
+- Development server with hot reloading
+- Build and packaging tools
+- Testing infrastructure with Storybook
+- Code quality tools (linting, formatting, TypeScript)
+- All plugin management features from pluginctl
+
+Choose `headlamp-plugin` if you're developing plugins and need the full development toolchain, or `pluginctl` if you only need plugin management features.

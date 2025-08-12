@@ -179,6 +179,40 @@ func TestDialWebSocket(t *testing.T) {
 	}
 }
 
+func TestDialWebSocket_WithToken(t *testing.T) {
+	m := NewMultiplexer(kubeconfig.NewContextStore())
+
+	var receivedAuth string
+
+	// Create a test server that checks the Authorization header
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upgrader := websocket.Upgrader{
+			CheckOrigin: func(r *http.Request) bool { return true },
+		}
+		receivedAuth = r.Header.Get("Authorization")
+
+		ws, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			t.Fatalf("WebSocket upgrade failed: %v", err)
+		}
+
+		defer ws.Close()
+	}))
+	defer server.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
+	token := "my-test-token"
+	conn, err := m.dialWebSocket(wsURL, &tls.Config{InsecureSkipVerify: true}, server.URL, &token) //nolint:gosec
+	assert.NoError(t, err)
+	assert.NotNil(t, conn)
+
+	if conn != nil {
+		conn.Close()
+	}
+
+	assert.Equal(t, "Bearer "+token, receivedAuth)
+}
+
 func TestDialWebSocket_Errors(t *testing.T) {
 	contextStore := kubeconfig.NewContextStore()
 	m := NewMultiplexer(contextStore)
@@ -508,7 +542,9 @@ func TestGetOrCreateConnection(t *testing.T) {
 		UserID:    "test-user",
 	}
 
-	conn, err := m.getOrCreateConnection(msg, clientConn)
+	token := "token"
+
+	conn, err := m.getOrCreateConnection(msg, clientConn, &token)
 	assert.NoError(t, err)
 	assert.NotNil(t, conn)
 	assert.Equal(t, "test-cluster", conn.ClusterID)
@@ -517,13 +553,13 @@ func TestGetOrCreateConnection(t *testing.T) {
 	assert.Equal(t, "watch=true", conn.Query)
 
 	// Test getting an existing connection
-	conn2, err := m.getOrCreateConnection(msg, clientConn)
+	conn2, err := m.getOrCreateConnection(msg, clientConn, &token)
 	assert.NoError(t, err)
 	assert.Equal(t, conn, conn2, "Should return the same connection instance")
 
 	// Test with invalid cluster
 	msg.ClusterID = "non-existent-cluster"
-	conn3, err := m.getOrCreateConnection(msg, clientConn)
+	conn3, err := m.getOrCreateConnection(msg, clientConn, &token)
 	assert.Error(t, err)
 	assert.Nil(t, conn3)
 }
@@ -1112,20 +1148,18 @@ func TestGetOrCreateConnection_TokenRefresh(t *testing.T) {
 		Path:      "/api/v1/pods",
 		Query:     "watch=true",
 		UserID:    "test-user",
-		Token:     &originalToken,
 	}
 
-	conn, err := m.getOrCreateConnection(msg, clientConn)
+	conn, err := m.getOrCreateConnection(msg, clientConn, &originalToken)
 	assert.NoError(t, err)
 	assert.NotNil(t, conn)
 	assert.Equal(t, &originalToken, conn.Token)
 
 	// Now send a new message with a new token
 	newToken := "new-refreshed-token"
-	msg.Token = &newToken
 
 	// Get the same connection, but with a new token
-	conn2, err := m.getOrCreateConnection(msg, clientConn)
+	conn2, err := m.getOrCreateConnection(msg, clientConn, &newToken)
 	assert.NoError(t, err)
 	assert.Equal(t, conn, conn2, "Should return the same connection instance")
 

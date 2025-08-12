@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-import { Box, useMediaQuery, useTheme } from '@mui/material';
+import Box from '@mui/material/Box';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
-import { useLocation } from 'react-router';
-import { isElectron } from '../../../helpers/isElectron';
 import { setSelectedResource } from '../../../redux/drawerModeSlice';
-import { useTypedSelector } from '../../../redux/reducers/reducers';
+import { useTypedSelector } from '../../../redux/hooks';
 import { KubeObjectDetails } from '../../resourceMap/details/KubeNodeDetails';
 import { ActionButton } from '..';
 
@@ -29,22 +29,11 @@ export default function DetailsDrawer() {
   const selectedResource = useTypedSelector(state => state.drawerMode.selectedResource);
   const dispatch = useDispatch();
   const theme = useTheme();
-  const location = useLocation();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down('md'));
   const isDetailDrawerEnabled = useTypedSelector(state => state.drawerMode.isDetailDrawerEnabled);
 
-  function handleCloseDrawerReset() {
-    if (isElectron()) return;
-
-    const currentPlacement = location.pathname;
-    const pathname = currentPlacement;
-
-    window.history.replaceState({}, '', pathname);
-  }
-
   function closeDrawer() {
     dispatch(setSelectedResource(undefined));
-    handleCloseDrawerReset();
   }
 
   if (!selectedResource || isSmallScreen || !isDetailDrawerEnabled) {
@@ -66,6 +55,8 @@ export default function DetailsDrawer() {
         border: '1px solid',
         borderColor: theme.palette.divider,
       }}
+      role="complementary"
+      aria-describedby="resource-details-content"
     >
       <Box
         sx={{
@@ -76,7 +67,7 @@ export default function DetailsDrawer() {
       >
         <ActionButton onClick={() => closeDrawer()} icon="mdi:close" description={t('Close')} />
       </Box>
-      <Box>
+      <Box id="resource-details-content">
         {selectedResource && (
           <KubeObjectDetails
             resource={{
